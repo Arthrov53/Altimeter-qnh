@@ -70,9 +70,9 @@ async function sendQnh() {
 
 async function connect() {
   try {
-    log("Opening device picker (showing devices advertising the altimeter service)...");
+    log("Opening device picker (showing all nearby devices)...");
     const device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [NUS_SERVICE] }],
+      acceptAllDevices: true,
       optionalServices: [NUS_SERVICE]
     });
     log("Selected: " + (device.name || "unnamed device"));
