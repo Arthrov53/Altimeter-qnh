@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Altimeter QNH Sender</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: 2em auto; padding: 0 1em; }
+  button { font-size: 1em; padding: 0.6em 1em; margin: 0.3em 0; }
+  #log { background: #f4f4f4; padding: 0.6em; height: 12em; overflow-y: auto; font-family: monospace; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<h1>Altimeter QNH Sender</h1>
+<p>Station: <strong>NZAA</strong> (Auckland International)</p>
+<button id="connectBtn">Connect to altimeter</button>
+<button id="sendBtn" disabled>Fetch and send QNH now</button>
+<p>Last QNH: <strong id="qnhValue">--</strong></p>
+<div id="log"></div>
+
+<script>
+const STATION = "NZAA";
+const METAR_URL = "https://datamask.org/api/v1/metar/" + STATION;
+const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const REFRESH_MS = 30 * 60 * 1000;
+
+let rxChar = null;
+let refreshTimer = null;
+
+const logEl = document.getElementById("log");
+const qnhEl = document.getElementById("qnhValue");
+const sendBtn = document.getElementById("sendBtn");
+
+function log(msg) {
+  const t = new Date().toLocaleTimeString();
+  logEl.textContent += `[${t}] ${msg}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function fetchQnh() {
+  const res = await fetch(METAR_URL);
+  if (!res.ok) throw new Error("METAR request failed: " + res.status);
+  const text = await res.text();
+  // Standard METAR QNH group, e.g. Q1022 (hPa)
+  const match = text.match(/\bQ(\d{4})\b/);
+  if (!match) throw new Error("No QNH found in METAR response");
+  return parseInt(match[1], 10);
+}
+
+async function sendQnh() {
+  if (!rxChar) {
+    log("Not connected to the altimeter");
+    return;
+  }
+  try {
+    const hPa = await fetchQnh();
+    const msg = `QNH,${hPa}.0`;
+    await rxChar.writeValueWithoutResponse(new TextEncoder().encode(msg));
+    qnhEl.textContent = `${hPa} hPa`;
+    log(`Sent ${msg}`);
+  } catch (err) {
+    log("Error: " + err.message);
+  }
+}
+
+async function connect() {
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [NUS_SERVICE] }]
+    });
+    log("Connecting to " + (device.name || "device") + "...");
+    device.addEventListener("gattserverdisconnected", () => {
+      log("Disconnected");
+      rxChar = null;
+      sendBtn.disabled = true;
+      clearInterval(refreshTimer);
+    });
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(NUS_SERVICE);
+    rxChar = await service.getCharacteristic(NUS_RX);
+    log("Connected");
+    sendBtn.disabled = false;
+
+    await sendQnh();
+    clearInterval(refreshTimer);
+    refreshTimer = setInterval(sendQnh, REFRESH_MS);
+  } catch (err) {
+    log("Connection error: " + err.message);
+  }
+}
+
+document.getElementById("connectBtn").addEventListener("click", connect);
+sendBtn.addEventListener("click", sendQnh);
+</script>
+</body>
+</html>
