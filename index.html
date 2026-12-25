@@ -24,6 +24,7 @@ const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 const REFRESH_MS = 30 * 60 * 1000;
 const POST_CONNECT_DELAY_MS = 500;
+const CLIENT_ID = "QNH";
 
 let rxChar = null;
 let refreshTimer = null;
@@ -86,14 +87,12 @@ async function connect() {
     log("GATT connected, waiting before service discovery...");
     await sleep(POST_CONNECT_DELAY_MS);
 
-    // Diagnostic: list every service the device exposes
-    const services = await server.getPrimaryServices();
-    log(`Device exposes ${services.length} service(s):`);
-    services.forEach(s => log("  " + s.uuid));
-
     const service = await server.getPrimaryService(NUS_SERVICE);
     rxChar = await service.getCharacteristic(NUS_RX);
-    log("Connected");
+
+    // Identify this client to the altimeter so it shows on the display
+    await rxChar.writeValueWithoutResponse(new TextEncoder().encode(`HELLO,${CLIENT_ID}`));
+    log("Connected and identified as " + CLIENT_ID);
     sendBtn.disabled = false;
 
     await sendQnh();
