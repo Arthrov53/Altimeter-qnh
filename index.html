@@ -23,6 +23,7 @@ const METAR_URL = "https://datamask.org/api/v1/metar/" + STATION;
 const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 const REFRESH_MS = 30 * 60 * 1000;
+const POST_CONNECT_DELAY_MS = 500;
 
 let rxChar = null;
 let refreshTimer = null;
@@ -35,6 +36,10 @@ function log(msg) {
   const t = new Date().toLocaleTimeString();
   logEl.textContent += `[${t}] ${msg}\n`;
   logEl.scrollTop = logEl.scrollHeight;
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function fetchQnh() {
@@ -65,10 +70,9 @@ async function sendQnh() {
 
 async function connect() {
   try {
-    log("Opening device picker (showing all nearby devices)...");
-    // Diagnostic: lists every nearby BLE device, ignoring the service filter
+    log("Opening device picker (showing devices advertising the altimeter service)...");
     const device = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
+      filters: [{ services: [NUS_SERVICE] }],
       optionalServices: [NUS_SERVICE]
     });
     log("Selected: " + (device.name || "unnamed device"));
@@ -79,6 +83,7 @@ async function connect() {
       clearInterval(refreshTimer);
     });
     const server = await device.gatt.connect();
+    await sleep(POST_CONNECT_DELAY_MS);
     const service = await server.getPrimaryService(NUS_SERVICE);
     rxChar = await service.getCharacteristic(NUS_RX);
     log("Connected");
