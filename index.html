@@ -65,10 +65,13 @@ async function sendQnh() {
 
 async function connect() {
   try {
+    log("Opening device picker (showing all nearby devices)...");
+    // Diagnostic: lists every nearby BLE device, ignoring the service filter
     const device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [NUS_SERVICE] }]
+      acceptAllDevices: true,
+      optionalServices: [NUS_SERVICE]
     });
-    log("Connecting to " + (device.name || "device") + "...");
+    log("Selected: " + (device.name || "unnamed device"));
     device.addEventListener("gattserverdisconnected", () => {
       log("Disconnected");
       rxChar = null;
