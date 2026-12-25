@@ -83,7 +83,14 @@ async function connect() {
       clearInterval(refreshTimer);
     });
     const server = await device.gatt.connect();
+    log("GATT connected, waiting before service discovery...");
     await sleep(POST_CONNECT_DELAY_MS);
+
+    // Diagnostic: list every service the device exposes
+    const services = await server.getPrimaryServices();
+    log(`Device exposes ${services.length} service(s):`);
+    services.forEach(s => log("  " + s.uuid));
+
     const service = await server.getPrimaryService(NUS_SERVICE);
     rxChar = await service.getCharacteristic(NUS_RX);
     log("Connected");
